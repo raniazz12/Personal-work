@@ -44,3 +44,7 @@ export async function deleteAllData(): Promise<void> {
   await db.cycles.clear();
   await db.settings.clear();
 }
+
+export async function getCycles(): Promise<Cycle[]> {
+  return db.cycles.orderBy('startDate').toArray();
+}

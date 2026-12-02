@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { format } from 'date-fns';
-import { addCycle, getSettings, getStartDates, saveSettings } from './db';
+import { format, parseISO, differenceInCalendarDays } from 'date-fns';
+import { addCycle, deleteCycle, getCycles, getSettings, saveSettings } from './db';
 import { predict } from './prediction';
-import type { ContraceptionType, Prediction } from './types';
+import type { ContraceptionType, Cycle, Prediction } from './types';
 
 const OPTIONS: { value: ContraceptionType; label: string }[] = [
   { value: 'none', label: 'No birth control' },
@@ -17,18 +17,29 @@ const OPTIONS: { value: ContraceptionType; label: string }[] = [
   { value: 'other', label: 'Other' },
 ];
 
+const pretty = (iso: string) => format(parseISO(iso), 'EEE d MMM yyyy');
+const short = (iso: string) => format(parseISO(iso), 'd MMM');
+
+function daysFromNow(iso: string): string {
+  const n = differenceInCalendarDays(parseISO(iso), new Date());
+  if (n === 0) return 'today';
+  if (n === 1) return 'tomorrow';
+  if (n > 1) return `in ${n} days`;
+  return `${Math.abs(n)} days ago`;
+}
+
 export default function App() {
   const [type, setType] = useState<ContraceptionType>('none');
-  const [starts, setStarts] = useState<string[]>([]);
+  const [cycles, setCycles] = useState<Cycle[]>([]);
   const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [prediction, setPrediction] = useState<Prediction | null>(null);
 
   async function refresh() {
     const settings = await getSettings();
-    const dates = await getStartDates();
+    const all = await getCycles();
     setType(settings.contraceptionType);
-    setStarts(dates);
-    setPrediction(predict(dates, settings.contraceptionType));
+    setCycles(all);
+    setPrediction(predict(all.map((c) => c.startDate), settings.contraceptionType));
   }
 
   useEffect(() => {
@@ -41,16 +52,24 @@ export default function App() {
   }
 
   async function onAddPeriod() {
-    if (!starts.includes(date)) await addCycle(date);
+    if (!cycles.some((c) => c.startDate === date)) await addCycle(date);
     refresh();
   }
 
+  async function onDelete(c: Cycle) {
+    if (c.id === undefined) return;
+    if (window.confirm(`Delete the entry for ${pretty(c.startDate)}?`)) {
+      await deleteCycle(c.id);
+      refresh();
+    }
+  }
+
   return (
-    <main style={{ maxWidth: 480, margin: '0 auto', padding: 16, fontFamily: 'system-ui' }}>
+    <main className="app">
       <h1>Cycle Tracker</h1>
 
-      <label>
-        Birth control:{' '}
+      <label className="field">
+        Birth control
         <select value={type} onChange={(e) => onChangeType(e.target.value as ContraceptionType)}>
           {OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>{o.label}</option>
@@ -59,29 +78,74 @@ export default function App() {
       </label>
 
       <h2>Log a period start</h2>
-      <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />{' '}
-      <button onClick={onAddPeriod}>Add</button>
+      <div className="row">
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <button onClick={onAddPeriod}>Add</button>
+      </div>
 
       <h2>Prediction</h2>
       {prediction && (
-        <div>
-          <p>Next period: {prediction.nextPeriodStart ?? '—'}</p>
-          <p>Ovulation: {prediction.ovulationDate ?? '—'}</p>
-          <p>
-            Fertile window:{' '}
-            {prediction.fertileWindow
-              ? `${prediction.fertileWindow.start} to ${prediction.fertileWindow.end}`
-              : '—'}
-          </p>
-          <p>Confidence: {prediction.confidence}</p>
-          {prediction.note && <p><em>{prediction.note}</em></p>}
-        </div>
+        <>
+          <div className="card hero">
+            <span className="label">Next period</span>
+            {prediction.nextPeriodStart ? (
+              <>
+                <span className="big">{pretty(prediction.nextPeriodStart)}</span>
+                <span className="sub">{daysFromNow(prediction.nextPeriodStart)}</span>
+              </>
+            ) : (
+              <span className="muted">Not available</span>
+            )}
+            <span className={`badge ${prediction.confidence}`}>
+              Confidence: {prediction.confidence}
+            </span>
+          </div>
+
+          <div className="grid">
+            <div className="card">
+              <span className="label">Ovulation</span>
+              {prediction.ovulationDate ? (
+                <span className="value">{short(prediction.ovulationDate)}</span>
+              ) : (
+                <span className="muted">Not available</span>
+              )}
+            </div>
+            <div className="card">
+              <span className="label">Fertile window</span>
+              {prediction.fertileWindow ? (
+                <span className="value">
+                  {short(prediction.fertileWindow.start)} – {short(prediction.fertileWindow.end)}
+                </span>
+              ) : (
+                <span className="muted">Not available</span>
+              )}
+            </div>
+          </div>
+
+          {prediction.note && (
+            <div className="note">
+              <span className="note-icon">ℹ️</span>
+              <p>{prediction.note}</p>
+            </div>
+          )}
+        </>
       )}
 
       <h2>History</h2>
-      <ul>
-        {[...starts].reverse().map((s) => <li key={s}>{s}</li>)}
-      </ul>
+      {cycles.length === 0 ? (
+        <p className="muted">No periods logged yet.</p>
+      ) : (
+        <ul className="history">
+          {[...cycles].reverse().map((c) => (
+            <li key={c.id}>
+              <span>{pretty(c.startDate)}</span>
+              <button className="delete-btn" onClick={() => onDelete(c)} aria-label="Delete entry">
+                Delete
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </main>
   );
 }
