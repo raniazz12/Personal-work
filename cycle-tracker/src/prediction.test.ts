@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { predict, cycleLengths } from './prediction';
+import { predict, cycleLengths, getPhase } from './prediction';
 
 const starts = ['2026-08-01', '2026-08-29', '2026-09-26', '2026-10-24']; // 28-day cycles
 
@@ -48,5 +48,15 @@ describe('predict', () => {
 
   it('keeps normal predictions with a copper IUD', () => {
     expect(predict(starts, 'copper-iud').fertileWindow).not.toBeNull();
+  });
+});
+
+describe('getPhase', () => {
+  const p = predict(starts, 'none'); // ovulation 2026-11-07, window 11-02 to 11-08
+  it('detects ovulation day', () => expect(getPhase(p, '2026-11-07')).toBe('ovulation'));
+  it('detects the fertile window', () => expect(getPhase(p, '2026-11-04')).toBe('fertile'));
+  it('is none outside the window', () => expect(getPhase(p, '2026-11-15')).toBe('none'));
+  it('is none when predictions are off', () => {
+    expect(getPhase(predict(starts, 'combined-pill'), '2026-11-07')).toBe('none');
   });
 });

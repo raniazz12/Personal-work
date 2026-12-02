@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { format, parseISO, differenceInCalendarDays } from 'date-fns';
 import { addCycle, deleteCycle, getCycles, getSettings, saveSettings } from './db';
-import { predict } from './prediction';
+import { predict, getPhase } from './prediction';
 import type { ContraceptionType, Cycle, Prediction } from './types';
 
 const OPTIONS: { value: ContraceptionType; label: string }[] = [
@@ -64,9 +64,22 @@ export default function App() {
     }
   }
 
+  const phase = prediction ? getPhase(prediction, format(new Date(), 'yyyy-MM-dd')) : 'none';
+
+  useEffect(() => {
+  document.body.dataset.phase = phase;
+}, [phase]);
   return (
     <main className="app">
       <h1>Cycle Tracker</h1>
+
+      {phase !== 'none' && (
+        <div className="phase-banner">
+          {phase === 'ovulation'
+          ? 'Today is your estimated ovulation day'
+          : 'You are in your estimated fertile window'}
+        </div>
+      )}
 
       <label className="field">
         Birth control

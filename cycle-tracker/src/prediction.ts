@@ -67,3 +67,14 @@ export function predict(startDates: string[], type: ContraceptionType): Predicti
     note: 'Predictions are estimates, not medical advice or contraception.',
   };
 }
+
+export type Phase = 'ovulation' | 'fertile' | 'none';
+
+// Dates are "yyyy-MM-dd" text, so comparing them as strings works.
+export function getPhase(p: Prediction, todayISO: string): Phase {
+  if (p.ovulationDate === todayISO) return 'ovulation';
+  if (p.fertileWindow && todayISO >= p.fertileWindow.start && todayISO <= p.fertileWindow.end) {
+    return 'fertile';
+  }
+  return 'none';
+}

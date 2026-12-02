@@ -60,8 +60,8 @@ h2 { font-size: 1.1rem; margin: 28px 0 10px; }
 }
 
 .hero {
-  background: linear-gradient(135deg, #e0527a, #f08aa6);
-  color: white;
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, 
+            var(--accent) 60%, white));  color: white;
   margin-bottom: 12px;
 }
 .hero .label { opacity: 0.85; }
@@ -121,3 +121,24 @@ h2 { font-size: 1.1rem; margin: 28px 0 10px; }
   font-size: 0.85rem;
 }
 .delete-btn:hover { background: #fdecea; }
+
+body { transition: background 0.4s; }
+
+body[data-phase="fertile"] {
+  --bg: #cdeee9;
+  --accent: #2a9d8f;
+}
+
+body[data-phase="ovulation"] {
+  --bg: #5cc7bb;
+  --accent: #14766c;
+}
+
+.phase-banner {
+  margin: 8px 0 4px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.7);
+  font-weight: 600;
+  text-align: center;
+}
